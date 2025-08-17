@@ -4,7 +4,7 @@ const {BlobServiceClient} = require('@azure/storage-blob');
 const CommonDao = require('../dao/CommonDao');
 const cosmos = require('../../index');
 const AuthDao = require('../dao/AuthDao');
-const mongoDb = require('./core/MongoDb');
+const { mongoDb } = require('./core/MongoDb');
 
 class JobPortalOperationDao {
     constructor() {
@@ -18,12 +18,12 @@ class JobPortalOperationDao {
             // Handle special case for debugging - get all jobs
             if (userObj.user_id === 'all') {
                 console.log('🔍 Getting ALL jobs for debugging');
-                const allJobs = await mongoDb.mongoDb.findMany('job', {});
+                const allJobs = await mongoDb.findMany('job', {});
                 console.log('📋 Found all jobs:', allJobs);
                 return Promise.resolve(allJobs);
             }
             
-            const existing = await mongoDb.mongoDb.findMany('job', {recruiterId: userObj.user_id});
+            const existing = await mongoDb.findMany('job', {recruiterId: userObj.user_id});
             console.log('📋 Found jobs for user:', existing);
             return Promise.resolve(existing);
         }
@@ -40,7 +40,7 @@ class JobPortalOperationDao {
     getAllJobs = async () => {
         try {
             console.log('🔍 Getting all jobs for public display');
-            const allJobs = await mongoDb.mongoDb.findMany('job', {status: 'active'}); // Only show active jobs
+            const allJobs = await mongoDb.findMany('job', {status: 'active'}); // Only show active jobs
             console.log('📋 Found active jobs:', allJobs.length);
             return Promise.resolve(allJobs);
         }
@@ -78,7 +78,7 @@ class JobPortalOperationDao {
             }
             
             console.log('📝 Inserting job with data:', jobObj);
-            const result = await mongoDb.mongoDb.insertOne('job', jobObj);
+            const result = await mongoDb.insertOne('job', jobObj);
             console.log('✅ Job inserted successfully:', result);
             return Promise.resolve(result);
         }
@@ -113,7 +113,7 @@ class JobPortalOperationDao {
             // Use either _id or id for the query
             const queryId = jobObj._id || jobObj.id;
             console.log('🔄 Updating job with ID:', queryId);
-            const result = await mongoDb.mongoDb.updateOne('job', {_id: queryId}, jobObj);
+            const result = await mongoDb.updateOne('job', {_id: queryId}, jobObj);
             console.log('✅ Job updated successfully:', result);
             return Promise.resolve(result);
         }
@@ -133,7 +133,7 @@ class JobPortalOperationDao {
             const jobId = jobObj.jobId;
             
             console.log('🗑️ Deleting job with ID:', jobId);
-            const result = await mongoDb.mongoDb.deleteOne('job', {_id: jobId});
+            const result = await mongoDb.deleteOne('job', {_id: jobId});
             console.log('✅ Job deleted successfully:', result);
             return Promise.resolve(result);
         }

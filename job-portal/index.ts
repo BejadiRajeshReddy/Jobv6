@@ -7,7 +7,7 @@ export const sql = require('mssql');
 require('dotenv').config();
 const CosmosClient = require('@azure/cosmos').CosmosClient;
 const cors = require('cors');
-const MongoDb = require('./src/dao/core/MongoDb');
+const { mongoDb } = require('./src/dao/core/MongoDb');
 const AuditLog = require('./src/middleware/AuditLog')
 
 
@@ -28,62 +28,42 @@ app.use(cors(corsOptions));
 
 //Body Parser
 // create application/json parser
-app.use(bodyParser.json());
+const jsonParser = bodyParser.json()
 
 // create application/x-www-form-urlencoded parser
-app.use(bodyParser.urlencoded({
-    parameterLimit: 100000,
-    limit: '50mb',
-    extended: true
-}));
+const urlencodedParser = bodyParser.urlencoded({ extended: false })
 
-//Enable cosmos
+app.use(jsonParser);
+app.use(urlencodedParser);
 
-//const cosmosDao = new MongoDb()
-//const auditLog = new AuditLog(cosmosDao);
-//Cosmos connection
-/*
-cosmosDao
-    .init((err: any) => {
-        // @ts-ignore
-        if (parseInt(process.env.DEBUG) === 1) {
-            console.error(err)
-        }
-    })
-    .catch((err: any) => {
-        // @ts-ignore
-        if (parseInt(process.env.DEBUG) === 1) {
-            console.error(err)
-            console.error(
-                'Shutting down because there was an error settinig up the database.'
-            )
-        }
-        process.exit(1);
-    })
-*/
-
-//SQL connection
-
-//instantiate a connection pool
-
-//Route PATH
-const defaultPath = '/auth/api';
-app.use(defaultPath, auth);
-app.use(defaultPath, log);
-
-app.get('/', (_req, _res) => {
-    _res.send('JOB-PORTAL ' + process.env.ENV + ' Running Successfully!');
-});
-
-process.on('uncaughtException', function (err) {
-    if (parseInt(process.env.DEBUG||'0') === 1) {
-        console.log(err);
+// Initialize MongoDB connection
+async function initializeMongoDB() {
+    try {
+        await mongoDb.init();
+        console.log('✅ MongoDB initialized successfully');
+    } catch (error) {
+        console.error('❌ MongoDB initialization failed:', error);
     }
+}
+
+// Initialize MongoDB on server start
+initializeMongoDB();
+
+//Routes
+app.use('/auth/api', auth);
+app.use('/auth/api', log);
+
+//Health check
+app.get('/', (req, res) => {
+    res.status(200).json({ message: 'Job Portal API is running!' });
 });
 
+// Start server
 const PORT = process.env.PORT || 8080;
 app.listen(PORT, () => {
-    console.log(`🚀 Server is running on http://localhost:${PORT}`);
+    console.log(`🚀 Server is running on port ${PORT}`);
+    console.log(`📡 API available at http://localhost:${PORT}/auth/api`);
 });
 
-//module.exports.cosmosDao = cosmosDao;
+// Export MongoDB instance for use in other modules
+module.exports = { mongoDb };
