@@ -37,163 +37,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
+import jobService from "../services/jobService";
 
-// API Configuration
-const API_BASE_URL = 'http://localhost:8080/auth/api';
-
-// API Functions
-const apiService = {
-  // Get JWT token from localStorage
-  getAuthToken: () => {
-    const token = localStorage.getItem('jwtToken') || localStorage.getItem('X-AUTH-TOKEN') || localStorage.getItem('authToken');
-    console.log('Getting auth token:', token ? 'Token found' : 'No token found');
-    return token;
-  },
-
-  // Make authenticated API request
-  makeRequest: async (endpoint, method = 'GET', data = null) => {
-    const token = apiService.getAuthToken();
-    const headers = {
-      'Content-Type': 'application/json',
-      ...(token && { 'Authorization': `Bearer ${token}` })
-    };
-
-    const config = {
-      method,
-      headers,
-      ...(data && { body: JSON.stringify(data) })
-    };
-
-    console.log(`Making ${method} request to: ${API_BASE_URL}${endpoint}`);
-    console.log('Request data:', data);
-    console.log('Headers:', headers);
-    console.log('Auth token:', token ? 'Present' : 'Missing');
-
-    try {
-      const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
-      
-      console.log('Response status:', response.status);
-      console.log('Response headers:', response.headers);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('Response error text:', errorText);
-        throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`);
-      }
-      
-      const result = await response.json();
-      console.log('Response data:', result);
-      return result;
-    } catch (error) {
-      console.error('API request failed:', error);
-      console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        endpoint: `${API_BASE_URL}${endpoint}`,
-        method,
-        data
-      });
-      throw error;
-    }
-  },
-
-  // Insert new job
-  insertJob: async (jobData) => {
-    return apiService.makeRequest('/insertJob', 'POST', jobData);
-  },
-
-  // Get job list
-  getJobList: async (userId) => {
-    return apiService.makeRequest('/getJoblist', 'POST', { user_id: userId });
-  },
-
-  // Update job
-  updateJob: async (jobData) => {
-    return apiService.makeRequest('/updateJob', 'POST', jobData);
-  },
-
-  // Test API connection
-  testConnection: async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/testApi`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
-      console.log('Test connection response:', response.status);
-      return response.ok;
-    } catch (error) {
-      console.error('Test connection failed:', error);
-      return false;
-    }
-  },
-
-  // Debug: Test job insertion directly
-  testJobInsertion: async () => {
-    try {
-      const token = apiService.getAuthToken();
-      if (!token) {
-        throw new Error('No auth token found');
-      }
-
-      const testJobData = {
-        title: "Test Job - " + new Date().toISOString(),
-        description: "This is a test job for debugging",
-        requirements: ["Test requirement 1", "Test requirement 2"],
-        location: "Test Location",
-        type: "full-time",
-        salary: {
-          min: "300000",
-          max: "500000",
-          currency: "INR"
-        },
-        experience: "2-4 years",
-        skills: ["React", "JavaScript", "Node.js"],
-        benefits: ["Health Insurance", "Remote Work"],
-        deadline: "2024-12-31",
-        recruiterId: "test-recruiter-id",
-        company: "Test Company",
-        status: "active",
-        postedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-
-      console.log('🧪 Testing job insertion with data:', testJobData);
-      const response = await apiService.makeRequest('/insertJob', 'POST', testJobData);
-      console.log('✅ Test job insertion successful:', response);
-      return response;
-    } catch (error) {
-      console.error('❌ Test job insertion failed:', error);
-      throw error;
-    }
-  },
-
-  // Debug: Check all jobs in MongoDB
-  checkAllJobs: async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/getJoblist`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiService.getAuthToken()}`
-        },
-        body: JSON.stringify({ user_id: 'all' }) // Special case to get all jobs
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
-      const result = await response.json();
-      console.log('🔍 All jobs in MongoDB:', result);
-      return result;
-    } catch (error) {
-      console.error('❌ Error checking all jobs:', error);
-      throw error;
-    }
-  }
-};
+// Job Service is now imported from the service file
 
 const RecruiterDashboard = () => {
   const [currentUser, setCurrentUser] = useState(null);
@@ -249,7 +95,7 @@ const RecruiterDashboard = () => {
   const loadJobs = async (recruiterId) => {
     try {
       console.log("🔄 Loading jobs for recruiter ID:", recruiterId);
-      const response = await apiService.getJobList(recruiterId);
+      const response = await jobService.getJobList(recruiterId);
       console.log("📥 API Response:", response);
       
       // Handle different response structures
@@ -320,8 +166,8 @@ const RecruiterDashboard = () => {
     
     try {
       // Check if user is authenticated
-      const token = apiService.getAuthToken();
-      if (!token) {
+              const token = jobService.getAuthToken();
+        if (!token) {
         throw new Error("No authentication token found. Please login again.");
       }
 
@@ -354,11 +200,11 @@ const RecruiterDashboard = () => {
         jobData.id = editingJob.id;
         jobData.applicants = editingJob.applicants || [];
         console.log("Updating job with ID:", editingJob.id);
-        await apiService.updateJob(jobData);
+        await jobService.updateJob(jobData);
       } else {
         // Insert new job
         console.log("Inserting new job");
-        await apiService.insertJob(jobData);
+        await jobService.insertJob(jobData);
       }
 
       // Reload jobs after successful submission
@@ -374,7 +220,7 @@ const RecruiterDashboard = () => {
         message: error.message,
         stack: error.stack,
         currentUser: currentUser,
-        token: apiService.getAuthToken() ? "Present" : "Missing"
+        token: jobService.getAuthToken() ? "Present" : "Missing"
       });
       
       setSubmitError(error.message || "Failed to submit job. Please try again.");
@@ -460,23 +306,35 @@ const RecruiterDashboard = () => {
     setShowJobForm(true);
   };
 
-  const handleDeleteJob = (jobId) => {
+  const handleDeleteJob = async (jobId) => {
     if (window.confirm("Are you sure you want to delete this job?")) {
-      const allJobs = JSON.parse(localStorage.getItem("recruiterJobs") || "[]");
-      const updatedJobs = allJobs.filter(job => job.id !== jobId);
-      localStorage.setItem("recruiterJobs", JSON.stringify(updatedJobs));
-      loadJobs(currentUser.id);
+      try {
+        await jobService.deleteJob(jobId);
+        loadJobs(currentUser.id);
+      } catch (error) {
+        console.error('Error deleting job:', error);
+        alert('Failed to delete job. Please try again.');
+      }
     }
   };
 
-  const toggleJobStatus = (jobId) => {
-    const allJobs = JSON.parse(localStorage.getItem("recruiterJobs") || "[]");
-    const jobIndex = allJobs.findIndex(job => job.id === jobId);
-    
-    if (jobIndex !== -1) {
-      allJobs[jobIndex].status = allJobs[jobIndex].status === "active" ? "paused" : "active";
-      localStorage.setItem("recruiterJobs", JSON.stringify(allJobs));
-      loadJobs(currentUser.id);
+  const toggleJobStatus = async (jobId) => {
+    try {
+      const allJobs = JSON.parse(localStorage.getItem("recruiterJobs") || "[]");
+      const jobIndex = allJobs.findIndex(job => job.id === jobId);
+      
+      if (jobIndex !== -1) {
+        const updatedJob = {
+          ...allJobs[jobIndex],
+          status: allJobs[jobIndex].status === "active" ? "paused" : "active"
+        };
+        
+        await jobService.updateJob(updatedJob);
+        loadJobs(currentUser.id);
+      }
+    } catch (error) {
+      console.error('Error updating job status:', error);
+      alert('Failed to update job status. Please try again.');
     }
   };
 
@@ -677,7 +535,7 @@ const RecruiterDashboard = () => {
                                  <div className="flex gap-3">
                    <Button
                      onClick={async () => {
-                       const isConnected = await apiService.testConnection();
+                       const isConnected = await jobService.testConnection();
                        alert(isConnected ? 'API Connection: OK' : 'API Connection: Failed');
                      }}
                      variant="outline"
@@ -688,8 +546,33 @@ const RecruiterDashboard = () => {
                    <Button
                      onClick={async () => {
                        try {
-                         await apiService.testJobInsertion();
+                         // Test job insertion with current user
+                         const testJobData = {
+                           title: "Test Job - " + new Date().toISOString(),
+                           description: "This is a test job for debugging",
+                           requirements: ["Test requirement 1", "Test requirement 2"],
+                           location: "Test Location",
+                           type: "full-time",
+                           salary: {
+                             min: "300000",
+                             max: "500000",
+                             currency: "INR"
+                           },
+                           experience: "2-4 years",
+                           skills: ["React", "JavaScript", "Node.js"],
+                           benefits: ["Health Insurance", "Remote Work"],
+                           deadline: "2024-12-31",
+                           recruiterId: currentUser.id,
+                           company: currentUser.company?.name || currentUser.company,
+                           status: "active",
+                           postedAt: new Date().toISOString(),
+                           updatedAt: new Date().toISOString()
+                         };
+                         
+                         await jobService.insertJob(testJobData);
                          alert('Test job insertion successful! Check console for details.');
+                         // Refresh jobs after test insertion
+                         loadJobs(currentUser.id);
                        } catch (error) {
                          alert('Test job insertion failed: ' + error.message);
                        }
@@ -714,8 +597,9 @@ const RecruiterDashboard = () => {
                    <Button
                      onClick={async () => {
                        try {
-                         await apiService.checkAllJobs();
-                         alert('Check console for all jobs in MongoDB');
+                         const allJobs = await jobService.getAllJobs();
+                         console.log('🔍 All jobs in MongoDB/localStorage:', allJobs);
+                         alert('Check console for all jobs. Found: ' + allJobs.length);
                        } catch (error) {
                          alert('Error checking jobs: ' + error.message);
                        }

@@ -36,6 +36,23 @@ class JobPortalOperationDao {
             return Promise.reject(e);
         }
     }
+
+    getAllJobs = async () => {
+        try {
+            console.log('🔍 Getting all jobs for public display');
+            const allJobs = await mongoDb.mongoDb.findMany('job', {status: 'active'}); // Only show active jobs
+            console.log('📋 Found active jobs:', allJobs.length);
+            return Promise.resolve(allJobs);
+        }
+        catch(e: any) {
+            console.error('❌ Error getting all jobs:', e);
+            // @ts-ignore
+            if (parseInt(process.env.DEBUG) === 1) {
+                console.log(e.stack);
+            }
+            return Promise.reject(e);
+        }
+    }
     
     insertJob = async (req: any) => {
         try {
@@ -102,6 +119,26 @@ class JobPortalOperationDao {
         }
         catch(e: any) {
             console.error('❌ Error updating job:', e);
+            // @ts-ignore
+            if (parseInt(process.env.DEBUG) === 1) {
+                console.log(e.stack);
+            }
+            return Promise.reject(e);
+        }
+    }
+
+    deleteJob = async (req: any) => {
+        try {
+            let jobObj = req.body;
+            const jobId = jobObj.jobId;
+            
+            console.log('🗑️ Deleting job with ID:', jobId);
+            const result = await mongoDb.mongoDb.deleteOne('job', {_id: jobId});
+            console.log('✅ Job deleted successfully:', result);
+            return Promise.resolve(result);
+        }
+        catch(e: any) {
+            console.error('❌ Error deleting job:', e);
             // @ts-ignore
             if (parseInt(process.env.DEBUG) === 1) {
                 console.log(e.stack);

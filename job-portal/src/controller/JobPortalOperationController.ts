@@ -20,6 +20,22 @@ class JobPortalOperationController {
             res.status(StatusCodes.INTERNAL_SERVER_ERROR).send(response);
         }
     }
+
+    getAllJobs = async (req: any, res: any) => {
+        try {
+            const jobPortalOperationDao = new JobPortalOperationDao();
+            let result = await jobPortalOperationDao.getAllJobs();
+            let response = new Response(StatusCodes.OK, "JOB-PORTAL", "JOB-FETCH-ALL", "Success", result);
+            res.status(StatusCodes.OK).send(response);
+        } catch (e: any) {
+            // @ts-ignore
+            if (parseInt(process.env.DEBUG) === 1) {
+                console.log(e.stack);
+            }
+            let response = new Response(StatusCodes.INTERNAL_SERVER_ERROR, "JOB-PORTAL", "JOB-FETCH-ALL", e.message, [{"stack_trace": e.stack}]);
+            res.status(StatusCodes.INTERNAL_SERVER_ERROR).send(response);
+        }
+    }
     
     insertJob = async  (req: any, res: any)=> {
         try {
@@ -49,6 +65,22 @@ class JobPortalOperationController {
                 console.log(e.stack);
             }
             let response = new Response(StatusCodes.INTERNAL_SERVER_ERROR, "JOB-PORTAL", "UPDATE-JOB-DATA", e.message, [{"stack_trace": e.stack}]);
+            res.status(StatusCodes.INTERNAL_SERVER_ERROR).send(response);
+        }
+    }
+
+    deleteJob = async (req: any, res: any) => {
+        try {
+            const jobPortalOperationDao = new JobPortalOperationDao();
+            let result = await jobPortalOperationDao.deleteJob(req);
+            let response = new Response(StatusCodes.OK, "JOB-PORTAL", "DELETE-JOB-DATA", "Success", result);
+            res.status(StatusCodes.OK).send(response);
+        } catch (e: any) {
+            // @ts-ignore
+            if (parseInt(process.env.DEBUG) === 1) {
+                console.log(e.stack);
+            }
+            let response = new Response(StatusCodes.INTERNAL_SERVER_ERROR, "JOB-PORTAL", "DELETE-JOB-DATA", e.message, [{"stack_trace": e.stack}]);
             res.status(StatusCodes.INTERNAL_SERVER_ERROR).send(response);
         }
     }

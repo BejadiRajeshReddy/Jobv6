@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Search, SlidersHorizontal, X, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/Button";
 import {
@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import JobList from "../components/job/JobList";
+import jobService from "../services/jobService";
 
 const JobsPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -20,6 +21,7 @@ const JobsPage = () => {
     salary: "all",
     experience: "all",
   });
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const handleSearch = (query) => {
     setSearchQuery(query);
@@ -41,21 +43,58 @@ const JobsPage = () => {
     });
   };
 
+  const handleRefresh = () => {
+    setRefreshKey(prev => prev + 1);
+  };
+
+  // Test API connection on component mount
+  useEffect(() => {
+    const testConnection = async () => {
+      try {
+        const isConnected = await jobService.testConnection();
+        if (isConnected) {
+          console.log('✅ API connection successful');
+        } else {
+          console.log('⚠️ API connection failed, using localStorage');
+        }
+      } catch (error) {
+        console.log('⚠️ API connection failed, using localStorage:', error.message);
+      }
+    };
+    
+    testConnection();
+  }, []);
+
   return (
     <div
       className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8"
       data-oid=".br:f7n"
     >
       <div className="mb-8" data-oid="_151f37">
-        <h1
-          className="text-3xl font-bold text-gray-900 mb-4"
-          data-oid="afl7:q1"
-        >
-          Find Your Next Opportunity
-        </h1>
-        <p className="text-lg text-gray-600 mb-6" data-oid="0x.483t">
-          Browse through our curated list of job opportunities
-        </p>
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+          <div>
+            <h1
+              className="text-3xl font-bold text-gray-900 mb-4"
+              data-oid="afl7:q1"
+            >
+              Find Your Next Opportunity
+            </h1>
+            <p className="text-lg text-gray-600" data-oid="0x.483t">
+              Browse through our curated list of job opportunities
+            </p>
+          </div>
+          
+          <div className="flex gap-3">
+            <Button
+              onClick={handleRefresh}
+              variant="outline"
+              className="flex items-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Refresh Jobs
+            </Button>
+          </div>
+        </div>
 
         <div className="flex flex-col gap-4" data-oid="u4i2y:3">
           <div className="flex gap-4 items-center" data-oid="5pokh.4">
@@ -150,7 +189,7 @@ const JobsPage = () => {
                 <div data-oid="hzypc08">
                   <label
                     className="block text-sm font-medium text-gray-700 mb-1"
-                    data-oid="7lozdro"
+                    data-oid="rlozdro"
                   >
                     Location
                   </label>
@@ -205,16 +244,16 @@ const JobsPage = () => {
                       />
                     </SelectTrigger>
                     <SelectContent data-oid=".61dhk5">
-                      <SelectItem value="all" data-oid="k8a1.3k">
+                      <SelectItem value="all" data-oid="q23xdma">
                         All Ranges
                       </SelectItem>
-                      <SelectItem value="0-300000" data-oid="q23xdma">
+                      <SelectItem value="0-300000" data-oid="1o_2-ho">
                         ₹0 - ₹300,000
                       </SelectItem>
-                      <SelectItem value="300000-600000" data-oid="1o_2-ho">
+                      <SelectItem value="300000-600000" data-oid="5loy587">
                         ₹300,000 - ₹600,000
                       </SelectItem>
-                      <SelectItem value="600000+" data-oid="5loy587">
+                      <SelectItem value="600000+" data-oid="q23xdma">
                         ₹600,000+
                       </SelectItem>
                     </SelectContent>
@@ -265,7 +304,12 @@ const JobsPage = () => {
           )}
         </div>
       </div>
-      <JobList searchQuery={searchQuery} filters={filters} data-oid="3z0x9g-" />
+      <JobList 
+        key={refreshKey}
+        searchQuery={searchQuery} 
+        filters={filters} 
+        data-oid="3z0x9g-" 
+      />
     </div>
   );
 };

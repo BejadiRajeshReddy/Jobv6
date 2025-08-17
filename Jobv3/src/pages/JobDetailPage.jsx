@@ -13,9 +13,11 @@ import {
   Share2,
   Calendar,
   Upload,
+  RefreshCw,
 } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { sampleJobs } from "../components/job/JobList";
+import jobService from "../services/jobService";
 
 // Helper function to format salary
 const formatSalary = (min, max, currency = "INR") => {
@@ -56,19 +58,60 @@ const JobDetailPage = () => {
     }
   }, []);
 
-  const getAllJobs = () => {
-    const localJobs = JSON.parse(localStorage.getItem("jobs") || "[]");
-    // Combine localStorage jobs and sample jobs, avoiding duplicate IDs
-    const allJobs = [...localJobs];
-    const localJobIds = new Set(localJobs.map(j => String(j.id)));
-    for (const job of sampleJobs) {
-      if (!localJobIds.has(String(job.id))) {
-        allJobs.push(job);
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch jobs from MongoDB/localStorage
+  const fetchJobs = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      // Try to get jobs from MongoDB first, fallback to localStorage
+      const fetchedJobs = await jobService.getAllJobs();
+      
+      // Combine with sample jobs, avoiding duplicates
+      const allJobs = [...fetchedJobs];
+      const fetchedJobIds = new Set(fetchedJobs.map(j => String(j.id)));
+      
+      for (const job of sampleJobs) {
+        if (!fetchedJobIds.has(String(job.id))) {
+          allJobs.push(job);
+        }
       }
+      
+      setJobs(allJobs);
+    } catch (err) {
+      console.error('Error fetching jobs:', err);
+      setError('Failed to load jobs. Using cached data.');
+      
+      // Fallback to localStorage only
+      const localJobs = JSON.parse(localStorage.getItem("jobs") || "[]");
+      const allJobs = [...localJobs];
+      const localJobIds = new Set(localJobs.map(j => String(j.id)));
+      
+      for (const job of sampleJobs) {
+        if (!localJobIds.has(String(job.id))) {
+          allJobs.push(job);
+        }
+      }
+      
+      setJobs(allJobs);
+    } finally {
+      setLoading(false);
     }
-    return allJobs;
   };
-  const jobs = getAllJobs();
+
+  useEffect(() => {
+    fetchJobs();
+  }, [id]);
+
+  // Refresh jobs data
+  const handleRefresh = () => {
+    fetchJobs();
+  };
+
   const job = jobs.find((j) => String(j.id) === String(id));
 
   // Safely access company data with fallbacks
@@ -168,6 +211,35 @@ const JobDetailPage = () => {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <h2 className="text-2xl font-bold text-gray-900">Loading job details...</h2>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
+            <p className="text-yellow-800">{error}</p>
+          </div>
+          <Link
+            to="/jobs"
+            className="mt-4 text-blue-600 hover:text-blue-500"
+          >
+            Back to jobs
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!job) {
     return (
       <div
@@ -195,6 +267,25 @@ const JobDetailPage = () => {
       className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8"
       data-oid="ypnqzi1"
     >
+      {/* Header with refresh button */}
+      <div className="flex justify-between items-center mb-6">
+        <Link
+          to="/jobs"
+          className="flex items-center text-blue-600 hover:text-blue-500"
+        >
+          <ArrowLeft className="h-5 w-5 mr-2" />
+          Back to Jobs
+        </Link>
+        <Button
+          onClick={handleRefresh}
+          variant="outline"
+          className="flex items-center gap-2"
+        >
+          <RefreshCw className="h-4 w-4" />
+          Refresh
+        </Button>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8" data-oid="gw3ckw5">
         <div className="lg:col-span-2" data-oid="_q2vw0_">
           <div

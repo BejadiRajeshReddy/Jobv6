@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import JobCard from "./JobCard";
+import jobService from "../../services/jobService";
 
 const sampleJobs = [
   {
@@ -267,43 +268,119 @@ const sampleJobs = [
   },
 ];
 
-const getJobs = () => {
-  const localJobs = JSON.parse(localStorage.getItem("jobs") || "[]");
-  // Combine localStorage jobs and sample jobs, avoiding duplicate IDs
-  const allJobs = [...localJobs];
-  const localJobIds = new Set(localJobs.map(j => j.id));
-  for (const job of sampleJobs) {
-    if (!localJobIds.has(job.id)) {
-      allJobs.push(job);
-    }
-  }
-  return allJobs;
-};
-
 const JobList = ({ searchQuery, filters, limit }) => {
-  const jobs = getJobs();
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch jobs from MongoDB/localStorage
+  useEffect(() => {
+    const fetchJobs = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        // Try to get jobs from MongoDB first, fallback to localStorage
+        const fetchedJobs = await jobService.getAllJobs();
+        
+        // Combine with sample jobs, avoiding duplicates
+        const allJobs = [...fetchedJobs];
+        const fetchedJobIds = new Set(fetchedJobs.map(j => String(j.id)));
+        
+        for (const job of sampleJobs) {
+          if (!fetchedJobIds.has(String(job.id))) {
+            allJobs.push(job);
+          }
+        }
+        
+        setJobs(allJobs);
+      } catch (err) {
+        console.error('Error fetching jobs:', err);
+        setError('Failed to load jobs. Using cached data.');
+        
+        // Fallback to localStorage only
+        const localJobs = JSON.parse(localStorage.getItem("jobs") || "[]");
+        const allJobs = [...localJobs];
+        const localJobIds = new Set(localJobs.map(j => String(j.id)));
+        
+        for (const job of sampleJobs) {
+          if (!localJobIds.has(String(job.id))) {
+            allJobs.push(job);
+          }
+        }
+        
+        setJobs(allJobs);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchJobs();
+  }, []);
+
+  // Refresh jobs when component mounts or when needed
+  const refreshJobs = async () => {
+    try {
+      setLoading(true);
+      const fetchedJobs = await jobService.getAllJobs();
+      
+      const allJobs = [...fetchedJobs];
+      const fetchedJobIds = new Set(fetchedJobs.map(j => String(j.id)));
+      
+      for (const job of sampleJobs) {
+        if (!fetchedJobIds.has(String(job.id))) {
+          allJobs.push(job);
+        }
+      }
+      
+      setJobs(allJobs);
+    } catch (err) {
+      console.error('Error refreshing jobs:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Listen for storage changes to sync jobs across tabs
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === 'jobs') {
+        refreshJobs();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
 
   const getSalaryRange = (salaryString) => {
-    const cleanString = salaryString.replace(/[₹,]/g, "");
-    const numbers = cleanString.match(/\d+/g).map(Number);
-    return {
-      min: numbers[0],
-      max: numbers[1] || numbers[0],
-    };
+    if (typeof salaryString === 'string') {
+      const cleanString = salaryString.replace(/[₹,]/g, "");
+      const numbers = cleanString.match(/\d+/g)?.map(Number) || [];
+      return {
+        min: numbers[0] || 0,
+        max: numbers[1] || numbers[0] || 0,
+      };
+    }
+    return { min: 0, max: 0 };
   };
 
   const getExperienceYears = (experienceString) => {
-    const numbers = experienceString.match(/\d+/g).map(Number);
-    return {
-      min: numbers[0],
-      max: numbers[1] || numbers[0],
-    };
+    if (typeof experienceString === 'string') {
+      const numbers = experienceString.match(/\d+/g)?.map(Number) || [];
+      return {
+        min: numbers[0] || 0,
+        max: numbers[1] || numbers[0] || 0,
+      };
+    }
+    return { min: 0, max: 0 };
   };
 
   const isInSalaryRange = (jobSalary, filterRange) => {
     if (filterRange === "all") return true;
+    if (!jobSalary || !jobSalary.min) return false;
 
-    const { min: jobMin } = getSalaryRange(jobSalary);
+    const jobMin = typeof jobSalary.min === 'string' ? parseInt(jobSalary.min) : jobSalary.min;
 
     switch (filterRange) {
       case "0-300000":
@@ -319,6 +396,7 @@ const JobList = ({ searchQuery, filters, limit }) => {
 
   const isInExperienceRange = (jobExperience, filterRange) => {
     if (filterRange === "all") return true;
+    if (!jobExperience) return false;
 
     const { min: jobMin } = getExperienceYears(jobExperience);
 
@@ -341,9 +419,9 @@ const JobList = ({ searchQuery, filters, limit }) => {
     const searchLower = searchQuery?.toLowerCase() || "";
     const matchesSearch =
       job.title.toLowerCase().includes(searchLower) ||
-      job.company.name.toLowerCase().includes(searchLower) ||
+      (job.company?.name || job.company || "").toLowerCase().includes(searchLower) ||
       job.description.toLowerCase().includes(searchLower) ||
-      job.skills.some((skill) => skill.toLowerCase().includes(searchLower));
+      (job.skills || []).some((skill) => skill.toLowerCase().includes(searchLower));
 
     // Type filter
     const matchesType =
@@ -374,6 +452,31 @@ const JobList = ({ searchQuery, filters, limit }) => {
   });
 
   const displayJobs = limit ? filteredJobs.slice(0, limit) : filteredJobs;
+
+  if (loading) {
+    return (
+      <div className="text-center py-10">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+        <p className="text-gray-600">Loading jobs...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-center py-10">
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
+          <p className="text-yellow-800">{error}</p>
+        </div>
+        <button
+          onClick={refreshJobs}
+          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6" data-oid="wmbdiae">
